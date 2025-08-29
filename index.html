@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seat Reservation System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .dot {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .dot:hover {
+            transform: scale(1.1);
+        }
+        .modal {
+            transition: opacity 0.3s ease;
+        }
+        .login-container {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        }
+        .grid-container {
+            background: linear-gradient(to bottom, #e6f0f8, #f8f9fa);
+        }
+        @media (max-width: 640px) {
+            .dot {
+                width: 20px;
+                height: 20px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Login Screen -->
+    <div id="loginScreen" class="fixed inset-0 flex items-center justify-center login-container z-50">
+        <div class="bg-white p-8 rounded-lg shadow-xl w-96">
+            <h1 class="text-2xl font-bold text-center mb-6 text-gray-800">PRENOTAZIONE POSTI BUS</h1>
+            <div class="space-y-4">
+                <div>
+                    <label for="username" class="block text-sm font-medium text-gray-700">Nome Utente</label>
+                    <input type="text" id="username" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-gray-700">Password</label>
+                    <input type="password" id="password" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                </div>
+                <div>
+                    <button id="loginBtn" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                        Accedi
+                    </button>
+                </div>
+                <p id="loginError" class="text-red-500 text-sm text-center hidden">Invalid credentials. Try again.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="app" class="hidden container mx-auto p-4 grid-container min-h-screen">
+        <!-- Header -->
+        <div class="bg-white rounded-lg shadow-md p-4 mb-6">
+            <h1 class="text-2xl font-bold text-center text-gray-800 mb-4">PRENOTAZIONE POSTI BUS</h1>
+            
+            <!-- Controls -->
+            <div class="flex flex-wrap justify-between items-center mb-4">
+                <div class="flex space-x-4 mb-2 sm:mb-0">
+                    <div>
+                        <label for="totalSeatsInput" class="block text-sm font-medium text-gray-700">Posti Totali</label>
+                        <input type="number" id="totalSeatsInput" min="1" max="300" value="75" class="mt-1 block w-24 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <button id="updateGrid" class="mt-6 px-3 py-1 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm">
+                        Aggiorna Griglia
+                    </button>
+                </div>
+                
+                <div class="flex space-x-6">
+                    <div class="text-center">
+                        <p class="text-sm text-gray-500">Posti Totali</p>
+                        <p id="totalSeats" class="text-xl font-bold">75</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-sm text-gray-500">Prenotati</p>
+                        <p id="bookedSeats" class="text-xl font-bold text-red-500">0</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-sm text-gray-500">Disponibili</p>
+                        <p id="availableSeats" class="text-xl font-bold text-green-500">75</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Grid -->
+        <div id="gridContainer" class="bg-white rounded-lg shadow-md p-6 flex justify-center">
+            <div id="grid" class="grid grid-cols-15 gap-4"></div>
+        </div>
+        
+        <!-- Confirmation Modal -->
+        <div id="confirmationModal" class="fixed inset-0 flex items-center justify-center z-50 modal opacity-0 pointer-events-none">
+            <div class="absolute inset-0 bg-black bg-opacity-50"></div>
+            <div class="bg-white rounded-lg shadow-xl p-6 z-10 w-80">
+                <h3 id="modalTitle" class="text-lg font-medium text-gray-900 mb-4"></h3>
+                <p id="modalMessage" class="text-gray-600 mb-6"></p>
+                <div class="flex justify-end space-x-3">
+                    <button id="cancelBtn" class="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        Cancella
+                    </button>
+                    <button id="confirmBtn" class="px-4 py-2 border border-transparent rounded-md text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        Conferma
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Login functionality
+            const loginScreen = document.getElementById('loginScreen');
+            const app = document.getElementById('app');
+            const loginBtn = document.getElementById('loginBtn');
+            const usernameInput = document.getElementById('username');
+            const passwordInput = document.getElementById('password');
+            const loginError = document.getElementById('loginError');
+            
+            loginBtn.addEventListener('click', function() {
+                if (usernameInput.value === 'InterClub' && passwordInput.value === 'InterClub') {
+                    loginScreen.classList.add('hidden');
+                    app.classList.remove('hidden');
+                    initializeApp();
+                } else {
+                    loginError.classList.remove('hidden');
+                }
+            });
+            
+            // Allow pressing Enter to login
+            [usernameInput, passwordInput].forEach(input => {
+                input.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter') {
+                        loginBtn.click();
+                    }
+                });
+            });
+            
+            function initializeApp() {
+                // App state
+                let selectedDot = null;
+                let seats = [];
+                
+                // Load saved data
+                function loadData() {
+                    const savedData = localStorage.getItem('busSeatsData');
+                    if (savedData) {
+                        const parsed = JSON.parse(savedData);
+                        // Update the input field to match saved total
+                        document.getElementById('totalSeatsInput').value = parsed.total;
+                        return parsed;
+                    }
+                    return null;
+                }
+                
+                // Save data to localStorage
+                function saveData() {
+                    const data = {
+                        seats: seats,
+                        total: seats.length
+                    };
+                    localStorage.setItem('busSeatsData', JSON.stringify(data));
+                }
+                
+                // DOM elements
+                const grid = document.getElementById('grid');
+                const rowsInput = document.getElementById('rows');
+                const colsInput = document.getElementById('cols');
+                const updateGridBtn = document.getElementById('updateGrid');
+                const totalSeatsEl = document.getElementById('totalSeats');
+                const bookedSeatsEl = document.getElementById('bookedSeats');
+                const availableSeatsEl = document.getElementById('availableSeats');
+                const confirmationModal = document.getElementById('confirmationModal');
+                const modalTitle = document.getElementById('modalTitle');
+                const modalMessage = document.getElementById('modalMessage');
+                const cancelBtn = document.getElementById('cancelBtn');
+                const confirmBtn = document.getElementById('confirmBtn');
+                
+                // Calculate optimal grid dimensions
+                function calculateGrid(total) {
+                    let cols = Math.ceil(Math.sqrt(total));
+                    let rows = Math.ceil(total / cols);
+                    return { rows, cols };
+                }
+
+                // Initialize grid
+                function createGrid(total) {
+                    grid.innerHTML = '';
+                    const { rows, cols } = calculateGrid(total);
+                    grid.className = `grid gap-4`;
+                    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+                    
+                    const savedData = loadData();
+                    if (savedData) {
+                        // Keep existing bookings when possible
+                        seats = Array(total).fill(false);
+                        const minLength = Math.min(total, savedData.seats.length);
+                        for (let i = 0; i < minLength; i++) {
+                            seats[i] = savedData.seats[i];
+                        }
+                    } else {
+                        seats = Array(total).fill(false); // false = available, true = booked
+                    }
+                    
+                    for (let i = 0; i < total; i++) {
+                        const dot = document.createElement('div');
+                        dot.className = seats[i] ? 'dot bg-red-500 border-red-600' : 'dot bg-white border-2 border-gray-300';
+                        dot.dataset.index = i;
+                        
+                        dot.addEventListener('click', function() {
+                            selectedDot = this;
+                            showConfirmation(this.dataset.index);
+                        });
+                        
+                        grid.appendChild(dot);
+                    }
+                    
+                    updateCounters();
+                }
+                
+                // Show confirmation dialog
+                function showConfirmation(index) {
+                    const isBooked = seats[index];
+                    
+                    if (isBooked) {
+                        modalTitle.textContent = 'Libera Posto';
+                        modalMessage.textContent = 'Vuoi davvero liberare questo posto?';
+                    } else {
+                        modalTitle.textContent = 'Prenota Posto';
+                        modalMessage.textContent = 'Vuoi davvero prenotare questo posto?';
+                    }
+                    
+                    confirmationModal.classList.remove('opacity-0', 'pointer-events-none');
+                    confirmationModal.classList.add('opacity-100');
+                }
+                
+                // Hide confirmation dialog
+                function hideConfirmation() {
+                    confirmationModal.classList.remove('opacity-100');
+                    confirmationModal.classList.add('opacity-0', 'pointer-events-none');
+                }
+                
+                // Update counters
+                function updateCounters() {
+                    const total = seats.length;
+                    const booked = seats.filter(seat => seat).length;
+                    const available = total - booked;
+                    
+                    totalSeatsEl.textContent = total;
+                    bookedSeatsEl.textContent = booked;
+                    availableSeatsEl.textContent = available;
+                }
+                
+                // Event listeners
+                updateGridBtn.addEventListener('click', function() {
+                    const total = parseInt(document.getElementById('totalSeatsInput').value);
+                    
+                    if (total > 0) {
+                        const oldSeats = [...seats]; // Save current state
+                        createGrid(total);
+                        saveData();
+                    }
+                });
+                
+                cancelBtn.addEventListener('click', hideConfirmation);
+                
+                confirmBtn.addEventListener('click', function() {
+                    const index = selectedDot.dataset.index;
+                    seats[index] = !seats[index]; // Toggle booked status
+                    
+                    if (seats[index]) {
+                        selectedDot.classList.remove('bg-white');
+                        selectedDot.classList.add('bg-red-500', 'border-red-600');
+                    } else {
+                        selectedDot.classList.remove('bg-red-500', 'border-red-600');
+                        selectedDot.classList.add('bg-white', 'border-2', 'border-gray-300');
+                    }
+                    
+                    updateCounters();
+                    saveData();
+                    hideConfirmation();
+                });
+                
+                // Initialize with saved value or default
+                const savedData = loadData();
+                createGrid(savedData ? savedData.total : 75);
+                
+                // Sync changes between tabs
+                window.addEventListener('storage', function(e) {
+                    if (e.key === 'busSeatsData') {
+                        const total = parseInt(document.getElementById('totalSeatsInput').value);
+                        createGrid(total);
+                    }
+                });
+            }
+        });
+    </script>
+</body>
+</html>
